@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db';
 import { requireAuth } from '../middleware/auth';
+import { deleteSupabaseUser } from '../lib/supabaseAdmin';
 
 export const profileRouter = Router();
 profileRouter.use(requireAuth);
@@ -46,4 +47,28 @@ profileRouter.patch('/', async (req, res) => {
   }
   const { rows } = await pool.query(PROFILE_SQL, [req.user!.id]);
   res.json(rows[0]);
+});
+
+profileRouter.delete('/', async (req, res) => {
+  const id = req.user!.id;
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    // Anonymisation : on ne supprime pas la ligne (d'autres tables y renvoient)
+    await client.query(
+      `update users set email = null, username = null, display_name = null,
+                        avatar_key = null, deleted_at = now()
+       where id = $1`, [id]);
+    await client.query(
+      `update device_tokens set invalidated_at = now()
+       where user_id = $1 and invalidated_at is null`, [id]);
+    await deleteSupabaseUser(id);   // si ça échoue, tout est annulé (rollback)
+    await client.query('commit');
+    res.status(204).end();
+  } catch (e) {
+    await client.query('rollback');
+    throw e;
+  } finally {
+    client.release();
+  }
 });

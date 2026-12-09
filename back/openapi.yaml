@@ -12,6 +12,7 @@ info:
     rafraîchissement des jetons sont gérés directement par l'app mobile avec supabase-js.
     Cette API ne reçoit que le jeton d'accès Supabase (en-tête Authorization: Bearer).
     Après la première connexion, l'app appelle POST /profile pour créer le profil WAIT!.
+    Le profil est créé automatiquement à la première requête authentifiée, avec un pseudo généré, modifiable via PATCH /profile
 servers:
   - url: http://localhost:3000
 security:
@@ -19,33 +20,9 @@ security:
 
 paths:
   /profile:
-    post:
-      tags: [Profil]
-      summary: Créer mon profil après la première connexion (F03, RG01)
-      description: >-
-        Supabase Auth crée le compte, pas le profil WAIT!. Cette route crée le profil (pseudo, nom)
-        pour le compte connecté. L'identifiant du profil est celui du compte Supabase et l'email est
-        lu dans le jeton. Le serveur exige acceptedTerms = true (conditions + confirmation 15 ans ou plus).
-        Si l'app reçoit 404 PROFILE_NOT_FOUND sur GET /profile, elle doit appeler cette route.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [pseudo, acceptedTerms]
-              properties:
-                pseudo: { $ref: '#/components/schemas/Pseudo' }
-                displayName: { type: string, maxLength: 50 }
-                acceptedTerms: { type: boolean, enum: [true], description: "Conditions + confirmation 15 ans ou plus" }
-      responses:
-        '201': { description: Profil créé, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
-        '409': { description: "Profil déjà créé (PROFILE_ALREADY_EXISTS) ou pseudo déjà pris (PSEUDO_TAKEN)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } } }
-        '4XX': { $ref: '#/components/responses/Error' }
     get:
       tags: [Profil]
       summary: Mon profil (UC02)
-      description: "404 PROFILE_NOT_FOUND si le compte Supabase existe mais que le profil n'a pas encore été créé."
       responses:
         '200': { description: Profil, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
         '4XX': { $ref: '#/components/responses/Error' }
@@ -63,6 +40,7 @@ paths:
                 displayName: { type: string, maxLength: 50 }
       responses:
         '200': { description: Profil mis à jour, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '409': { description: "Pseudo déjà pris (PSEUDO_ALREADY_USED)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } } }
         '4XX': { $ref: '#/components/responses/Error' }
     delete:
       tags: [Profil]
@@ -340,7 +318,6 @@ components:
         pseudo: { $ref: '#/components/schemas/Pseudo' }
         displayName: { type: string, nullable: true }
         email: { type: string, format: email, nullable: true }
-        avatarUrl: { type: string, nullable: true }
     Event:
       type: object
       properties:
