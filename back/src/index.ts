@@ -4,14 +4,14 @@ import cors from "cors";
 
 import { pool } from "./db";
 import { requireAuth } from "./middleware/auth";
-import { meRouter } from "./routes/me";
+import { profileRouter } from './routes/profile';
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-app.use('/me', meRouter);
+app.use('/profile', profileRouter);
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok", app: "WAIT!" });

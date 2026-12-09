@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { pool } from '../db';
 import { requireAuth } from '../middleware/auth';
 
-export const meRouter = Router();
-meRouter.use(requireAuth);
+export const profileRouter = Router();
+profileRouter.use(requireAuth);
 
 const PROFILE_SQL = `select id, username as pseudo, display_name as "displayName",
   email, created_at as "createdAt" from users where id = $1`;
@@ -16,12 +16,12 @@ const updateSchema = z
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Aucun champ à modifier' });
 
-meRouter.get('/', async (req, res) => {
+profileRouter.get('/', async (req, res) => {
   const { rows } = await pool.query(PROFILE_SQL, [req.user!.id]);
   res.json(rows[0]);
 });
 
-meRouter.patch('/', async (req, res) => {
+profileRouter.patch('/', async (req, res) => {
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(422).json({
